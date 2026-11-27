@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified user email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "User avatar URL."
+        },
+        "defaultCustomDomain": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional default custom domain hostname for short link display."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "Link": {
+      "title": "Link",
+      "description": "Tracked short link owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "shortCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique URL slug used for /r/:shortCode."
+        },
+        "originalUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "pattern": "^https?://.+",
+          "description": "Destination HTTP/HTTPS URL."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable campaign or link title."
+        },
+        "linkType": {
+          "type": "string",
+          "enum": ["standard", "whatsapp"],
+          "description": "Whether the link targets a standard URL or WhatsApp chat."
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Sanitized WhatsApp phone number with country code."
+        },
+        "whatsappMessage": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Pre-filled WhatsApp chat message."
+        },
+        "utmSource": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional UTM source tag."
+        },
+        "utmMedium": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional UTM medium tag."
+        },
+        "utmCampaign": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional UTM campaign tag."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Optional expiration epoch milliseconds (0 means never expires)."
+        },
+        "pinCode": {
+          "type": "string",
+          "maxLength": 4,
+          "description": "Optional 4-digit PIN stored privately for owner editing."
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "SHA-256 hex digest of shortCode:pinCode for public verification."
+        },
+        "customDomain": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional custom domain hostname for display and sharing."
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Up to 5 secondary alias slugs routing to this link."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"],
+          "description": "Operational routing status of the link."
+        },
+        "clicks": {
+          "type": "integer",
+          "description": "Total verified click count."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of link creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last link update."
+        },
+        "lastClickedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of most recent click."
+        }
+      },
+      "required": [
+        "shortCode",
+        "originalUrl",
+        "title",
+        "utmSource",
+        "utmMedium",
+        "utmCampaign",
+        "status",
+        "clicks",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicRedirect": {
+      "title": "PublicRedirect",
+      "description": "PII-free routing record for resolving /r/:shortCode redirects and aliases.",
+      "type": "object",
+      "properties": {
+        "shortCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique URL slug or alias."
+        },
+        "targetLinkId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Primary link document ID for click counter attribution."
+        },
+        "originalUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "pattern": "^https?://.+",
+          "description": "Destination HTTP/HTTPS URL."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Link label."
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "description": "Optional expiration epoch milliseconds (0 means never expires)."
+        },
+        "pinHash": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "SHA-256 hex digest for PIN verification without exposing plaintext PIN."
+        },
+        "customDomain": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional custom domain hostname."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"],
+          "description": "Routing state."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID for relational rule enforcement."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "shortCode",
+        "originalUrl",
+        "title",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClickEvent": {
+      "title": "ClickEvent",
+      "description": "Individual analytics click event associated with a tracked link.",
+      "type": "object",
+      "properties": {
+        "linkId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Target link shortCode ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching parent link."
+        },
+        "device": {
+          "type": "string",
+          "enum": ["Desktop", "Mobile", "Tablet"],
+          "description": "Device category."
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Browser family."
+        },
+        "referrer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Referrer domain or Direct."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Approximate city derived from visitor timezone."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Approximate country derived from visitor timezone/locale."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Visitor IANA timezone identifier."
+        },
+        "clickedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of click event."
+        }
+      },
+      "required": ["linkId", "ownerId", "device", "browser", "referrer", "clickedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents restricted strictly to the owner."
+    },
+    "/links/{linkId}": {
+      "schema": { "$ref": "#/entities/Link" },
+      "description": "Short links owned and managed by authenticated users."
+    },
+    "/redirects/{linkId}": {
+      "schema": { "$ref": "#/entities/PublicRedirect" },
+      "description": "Publicly resolvable single-document redirect entries and aliases without PII."
+    },
+    "/clickEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ClickEvent" },
+      "description": "Click analytics telemetry events linked atomically to parent links."
+    }
+  }
+}

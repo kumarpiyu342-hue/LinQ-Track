@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 64 && slug.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCustomDomain(domain) {
+      return domain is string && domain.size() <= 120 && (domain.size() == 0 || domain.matches('^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$'));
+    }
+
+    function isValidAliases(aliases) {
+      return aliases is list
+        && aliases.size() <= 5
+        && (aliases.size() == 0 || (aliases[0] is string && isValidSlug(aliases[0])));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'defaultCustomDomain', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 512
+        && (!('defaultCustomDomain' in data) || isValidCustomDomain(data.defaultCustomDomain))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLink(data) {
+      return data.keys().hasAll(['shortCode', 'originalUrl', 'title', 'utmSource', 'utmMedium', 'utmCampaign', 'status', 'clicks', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'shortCode', 'originalUrl', 'title', 'linkType', 'whatsappPhone', 'whatsappMessage',
+          'utmSource', 'utmMedium', 'utmCampaign', 'expiresAtMs', 'pinCode', 'pinHash',
+          'customDomain', 'aliases', 'status', 'clicks', 'ownerId', 'createdAt', 'updatedAt', 'lastClickedAt'
+        ])
+        && isValidSlug(data.shortCode)
+        && data.originalUrl is string && data.originalUrl.size() >= 8 && data.originalUrl.size() <= 2048 && data.originalUrl.matches('^https?://.+')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('linkType' in data) || data.linkType in ['standard', 'whatsapp'])
+        && (!('whatsappPhone' in data) || (data.whatsappPhone is string && data.whatsappPhone.size() <= 24))
+        && (!('whatsappMessage' in data) || (data.whatsappMessage is string && data.whatsappMessage.size() <= 500))
+        && data.utmSource is string && data.utmSource.size() <= 64
+        && data.utmMedium is string && data.utmMedium.size() <= 64
+        && data.utmCampaign is string && data.utmCampaign.size() <= 64
+        && (!('expiresAtMs' in data) || (data.expiresAtMs is int && data.expiresAtMs >= 0))
+        && (!('pinCode' in data) || (data.pinCode is string && (data.pinCode.size() == 0 || (data.pinCode.size() == 4 && data.pinCode.matches('^[0-9]{4}$')))))
+        && (!('pinHash' in data) || (data.pinHash is string && (data.pinHash.size() == 0 || (data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]{64}$')))))
+        && (!('customDomain' in data) || isValidCustomDomain(data.customDomain))
+        && (!('aliases' in data) || isValidAliases(data.aliases))
+        && data.status in ['active', 'paused']
+        && data.clicks is int && data.clicks >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('lastClickedAt' in data) || data.lastClickedAt is timestamp);
+    }
+
+    function isValidPublicRedirect(data) {
+      return data.keys().hasAll(['shortCode', 'originalUrl', 'title', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'shortCode', 'targetLinkId', 'originalUrl', 'title',
+          'expiresAtMs', 'pinHash', 'customDomain', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.shortCode)
+        && (!('targetLinkId' in data) || isValidSlug(data.targetLinkId))
+        && data.originalUrl is string && data.originalUrl.size() >= 8 && data.originalUrl.size() <= 2048 && data.originalUrl.matches('^https?://.+')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('expiresAtMs' in data) || (data.expiresAtMs is int && data.expiresAtMs >= 0))
+        && (!('pinHash' in data) || (data.pinHash is string && (data.pinHash.size() == 0 || (data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]{64}$')))))
+        && (!('customDomain' in data) || isValidCustomDomain(data.customDomain))
+        && data.status in ['active', 'paused']
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClickEvent(data) {
+      return data.keys().hasAll(['linkId', 'ownerId', 'device', 'browser', 'referrer', 'clickedAt'])
+        && data.keys().hasOnly(['linkId', 'ownerId', 'device', 'browser', 'referrer', 'city', 'country', 'timezone', 'clickedAt'])
+        && isValidSlug(data.linkId)
+        && isValidId(data.ownerId)
+        && data.device in ['Desktop', 'Mobile', 'Tablet']
+        && data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 48
+        && data.referrer is string && data.referrer.size() >= 1 && data.referrer.size() <= 256
+        && (!('city' in data) || (data.city is string && data.city.size() >= 1 && data.city.size() <= 64))
+        && (!('country' in data) || (data.country is string && data.country.size() >= 1 && data.country.size() <= 64))
+        && (!('timezone' in data) || (data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64))
+        && data.clickedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Profiles (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'defaultCustomDomain', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Tracked Links (Owner-scoped management & atomic click updates)
+    match /links/{linkId} {
+      allow get: if isValidSlug(linkId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidSlug(linkId)
+        && isValidLink(incoming())
+        && incoming().shortCode == linkId
+        && incoming().ownerId == request.auth.uid
+        && incoming().clicks == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !('lastClickedAt' in incoming())
+        && existsAfter(/databases/$(database)/documents/redirects/$(linkId));
+      allow update: if isVerified() && isValidSlug(linkId) && isValidLink(incoming()) && (
+        // Action: Owner edits link destination, metadata, protection, aliases, or status
+        (
+          existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().shortCode == existing().shortCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().clicks == existing().clicks
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'originalUrl', 'title', 'linkType', 'whatsappPhone', 'whatsappMessage',
+            'utmSource', 'utmMedium', 'utmCampaign', 'expiresAtMs', 'pinCode', 'pinHash',
+            'customDomain', 'aliases', 'status', 'updatedAt'
+          ])
+          && getAfter(/databases/$(database)/documents/redirects/$(linkId)).data.originalUrl == incoming().originalUrl
+          && getAfter(/databases/$(database)/documents/redirects/$(linkId)).data.title == incoming().title
+          && getAfter(/databases/$(database)/documents/redirects/$(linkId)).data.status == incoming().status
+        )
+        ||
+        // Action: Verified click increment on active, unexpired link
+        (
+          existing().status == 'active'
+          && (!('expiresAtMs' in existing()) || existing().expiresAtMs == 0 || request.time.toMillis() <= existing().expiresAtMs)
+          && incoming().ownerId == existing().ownerId
+          && incoming().shortCode == existing().shortCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().clicks == existing().clicks + 1
+          && incoming().updatedAt == request.time
+          && incoming().lastClickedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['clicks', 'lastClickedAt', 'updatedAt'])
+        )
+      );
+      allow delete: if isVerified()
+        && isValidSlug(linkId)
+        && existing().ownerId == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/redirects/$(linkId));
+    }
+
+    // 3. Public Redirects & Aliases (PII-free single-doc resolution for /r/:shortCode)
+    match /redirects/{linkId} {
+      allow get: if isValidSlug(linkId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidSlug(linkId)
+        && isValidPublicRedirect(incoming())
+        && incoming().shortCode == linkId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/links/$(('targetLinkId' in incoming() ? incoming().targetLinkId : linkId)))
+        && getAfter(/databases/$(database)/documents/links/$(('targetLinkId' in incoming() ? incoming().targetLinkId : linkId))).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidSlug(linkId)
+        && isValidPublicRedirect(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().shortCode == existing().shortCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'targetLinkId', 'originalUrl', 'title', 'expiresAtMs', 'pinHash', 'customDomain', 'status', 'updatedAt'
+        ]);
+      allow delete: if isVerified()
+        && isValidSlug(linkId)
+        && existing().ownerId == request.auth.uid
+        && (
+          ('targetLinkId' in existing() && existing().targetLinkId != linkId)
+          || !existsAfter(/databases/$(database)/documents/links/$(linkId))
+        );
+    }
+
+    // 4. Click Analytics Events
+    match /clickEvents/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(eventId)
+        && isValidClickEvent(incoming())
+        && incoming().clickedAt == request.time
+        && exists(/databases/$(database)/documents/links/$(incoming().linkId))
+        && get(/databases/$(database)/documents/links/$(incoming().linkId)).data.ownerId == incoming().ownerId
+        && get(/databases/$(database)/documents/links/$(incoming().linkId)).data.status == 'active'
+        && getAfter(/databases/$(database)/documents/links/$(incoming().linkId)).data.clicks == get(/databases/$(database)/documents/links/$(incoming().linkId)).data.clicks + 1;
+      allow update: if false;
+      allow delete: if isVerified()
+        && isValidId(eventId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

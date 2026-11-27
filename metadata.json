@@ -1,0 +1,6 @@
+{
+  "name": "LinqTrack — Smart Link Tracker & Analytics",
+  "description": "Create custom short links, track click velocity in real time, and inspect device and referrer analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
