@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   Clock,
@@ -12,6 +13,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { recordVerifiedClick, resolveAndTrackRedirect } from '../firebase/linkService';
+import { buttonMotion, PANEL_SPRING, subtleButtonMotion } from '../motion/presets';
 import { hashLinkPin, PublicRedirect } from '../types/link';
 
 interface RedirectHandlerProps {
@@ -143,7 +145,12 @@ export const RedirectHandler: React.FC<RedirectHandlerProps> = ({
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] bg-editorial-grid flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm">
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={PANEL_SPRING}
+        className="max-w-md w-full bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm"
+      >
         <div className="px-7 py-4 bg-[#0B1120] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Link2 className="w-4 h-4 text-blue-400" />
@@ -153,215 +160,269 @@ export const RedirectHandler: React.FC<RedirectHandlerProps> = ({
         </div>
 
         <div className="p-7">
-          {status === 'loading' && (
-            <div>
-              <h1 className="text-lg font-semibold text-slate-900">Resolving Destination</h1>
-              <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
-                Verifying destination target and link security for{' '}
-                <span className="font-mono text-slate-700">/r/{shortCode}</span>...
-              </p>
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {status === 'loading' && (
+              <motion.div
+                key="loading"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+              >
+                <h1 className="text-lg font-semibold text-slate-900">Resolving Destination</h1>
+                <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+                  Verifying destination target and link security for{' '}
+                  <span className="font-mono text-slate-700">/r/{shortCode}</span>...
+                </p>
+              </motion.div>
+            )}
 
-          {status === 'pin_required' && redirectData && (
-            <div>
-              <div className="flex items-center gap-2.5 text-slate-900 mb-2">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4 text-blue-600" />
+            {status === 'pin_required' && redirectData && (
+              <motion.div
+                key="pin"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
+              >
+                <div className="flex items-center gap-2.5 text-slate-900 mb-2">
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div>
+                    <h1 className="text-lg font-semibold text-slate-900 leading-tight">
+                      PIN Protected Link
+                    </h1>
+                    <p className="text-xs text-slate-500">{redirectData.title}</p>
+                  </div>
                 </div>
-                <div>
-                  <h1 className="text-lg font-semibold text-slate-900 leading-tight">
-                    PIN Protected Link
-                  </h1>
-                  <p className="text-xs text-slate-500">{redirectData.title}</p>
+                <p className="text-sm text-slate-600 mt-3">
+                  Enter the 4-digit PIN code to unlock this destination.
+                </p>
+
+                <form onSubmit={handleUnlockPin} className="mt-5 space-y-3">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    autoFocus
+                    value={enteredPin}
+                    onChange={(e) => {
+                      setEnteredPin(e.target.value.replace(/[^\d]/g, '').slice(0, 4));
+                      setPinError(null);
+                    }}
+                    placeholder="••••"
+                    aria-label="4-digit PIN code"
+                    className="w-full h-12 px-4 text-center font-mono text-xl tracking-[0.6em] text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                  />
+
+                  {pinError && (
+                    <p role="alert" className="text-xs font-medium text-red-600">
+                      {pinError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-3 pt-2">
+                    <motion.button
+                      type="submit"
+                      disabled={verifyingPin}
+                      {...buttonMotion}
+                      className="h-10 px-5 inline-flex items-center gap-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {verifyingPin ? 'Verifying...' : 'Unlock Destination'}
+                      <ArrowRight className="w-4 h-4" />
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      onClick={onReturnDashboard}
+                      {...subtleButtonMotion}
+                      className="h-10 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Dashboard
+                    </motion.button>
+                  </div>
+                </form>
+              </motion.div>
+            )}
+
+            {status === 'redirecting' && redirectData && (
+              <motion.div
+                key="redirecting"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
+              >
+                <h1 className="text-lg font-semibold text-slate-900">Redirecting you now</h1>
+                <p className="text-sm text-slate-600 mt-1">{redirectData.title}</p>
+                <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl font-mono text-xs text-slate-700 break-all">
+                  {redirectData.originalUrl}
                 </div>
-              </div>
-              <p className="text-sm text-slate-600 mt-3">
-                Enter the 4-digit PIN code to unlock this destination.
-              </p>
-
-              <form onSubmit={handleUnlockPin} className="mt-5 space-y-3">
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={4}
-                  autoFocus
-                  value={enteredPin}
-                  onChange={(e) => {
-                    setEnteredPin(e.target.value.replace(/[^\d]/g, '').slice(0, 4));
-                    setPinError(null);
-                  }}
-                  placeholder="••••"
-                  aria-label="4-digit PIN code"
-                  className="w-full h-12 px-4 text-center font-mono text-xl tracking-[0.6em] text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                />
-
-                {pinError && (
-                  <p role="alert" className="text-xs font-medium text-red-600">
-                    {pinError}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={verifyingPin}
-                    className="h-10 px-5 inline-flex items-center gap-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                <div className="mt-5 flex items-center gap-3">
+                  <motion.a
+                    href={redirectData.originalUrl}
+                    rel="noopener noreferrer"
+                    {...buttonMotion}
+                    className="h-10 inline-flex items-center gap-2 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
-                    {verifyingPin ? 'Verifying...' : 'Unlock Destination'}
+                    Continue Now
                     <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
+                  </motion.a>
+                  <motion.button
                     type="button"
                     onClick={onReturnDashboard}
-                    className="h-10 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    {...subtleButtonMotion}
+                    className="h-10 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     Dashboard
-                  </button>
+                  </motion.button>
                 </div>
-              </form>
-            </div>
-          )}
+              </motion.div>
+            )}
 
-          {status === 'redirecting' && redirectData && (
-            <div>
-              <h1 className="text-lg font-semibold text-slate-900">Redirecting you now</h1>
-              <p className="text-sm text-slate-600 mt-1">{redirectData.title}</p>
-              <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl font-mono text-xs text-slate-700 break-all">
-                {redirectData.originalUrl}
-              </div>
-              <div className="mt-5 flex items-center gap-3">
-                <a
-                  href={redirectData.originalUrl}
-                  rel="noopener noreferrer"
-                  className="h-10 inline-flex items-center gap-2 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  Continue Now
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={onReturnDashboard}
-                  className="h-10 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  Dashboard
-                </button>
-              </div>
-            </div>
-          )}
-
-          {status === 'expired' && redirectData && (
-            <div>
-              <div className="flex items-center gap-2.5 text-red-600 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4 text-red-600" />
-                </div>
-                <h1 className="text-lg font-semibold text-slate-900">Link Expired</h1>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                The short link <span className="font-mono font-medium">/r/{shortCode}</span> expired on{' '}
-                <span className="font-mono text-slate-800">
-                  {new Date(redirectData.expiresAtMs).toLocaleString()}
-                </span>{' '}
-                and is no longer accepting traffic.
-              </p>
-              <button
-                type="button"
-                onClick={onReturnDashboard}
-                className="mt-6 h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+            {status === 'expired' && redirectData && (
+              <motion.div
+                key="expired"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
               >
-                Return to LinqTrack
-              </button>
-            </div>
-          )}
-
-          {status === 'paused' && redirectData && (
-            <div>
-              <div className="flex items-center gap-2.5 text-amber-700 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
-                  <PauseCircle className="w-4 h-4 text-amber-700" />
+                <div className="flex items-center gap-2.5 text-red-600 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4 text-red-600" />
+                  </div>
+                  <h1 className="text-lg font-semibold text-slate-900">Link Expired</h1>
                 </div>
-                <h1 className="text-lg font-semibold text-slate-900">Link Paused</h1>
-              </div>
-              <p className="text-sm text-slate-600">
-                The short link <span className="font-mono font-medium">/r/{shortCode}</span> is currently paused by its owner.
-              </p>
-              <div className="mt-6 flex items-center gap-3">
-                <button
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  The short link <span className="font-mono font-medium">/r/{shortCode}</span> expired on{' '}
+                  <span className="font-mono text-slate-800">
+                    {new Date(redirectData.expiresAtMs).toLocaleString()}
+                  </span>{' '}
+                  and is no longer accepting traffic.
+                </p>
+                <motion.button
                   type="button"
                   onClick={onReturnDashboard}
-                  className="h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  {...buttonMotion}
+                  className="mt-6 h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   Return to LinqTrack
-                </button>
-                <a
-                  href={redirectData.originalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-10 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  View Destination
-                </a>
-              </div>
-            </div>
-          )}
+                </motion.button>
+              </motion.div>
+            )}
 
-          {status === 'offline' && (
-            <div>
-              <div className="flex items-center gap-2.5 text-amber-700 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
-                  <WifiOff className="w-4 h-4 text-amber-700" />
+            {status === 'paused' && redirectData && (
+              <motion.div
+                key="paused"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
+              >
+                <div className="flex items-center gap-2.5 text-amber-700 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
+                    <PauseCircle className="w-4 h-4 text-amber-700" />
+                  </div>
+                  <h1 className="text-lg font-semibold text-slate-900">Link Paused</h1>
                 </div>
-                <h1 className="text-lg font-semibold text-slate-900">You are offline</h1>
-              </div>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Unable to resolve <span className="font-mono font-medium">/r/{shortCode}</span> without an internet connection. Open your cached workspace or retry once reconnected.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setRetryTick((n) => n + 1)}
-                  className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Retry
-                </button>
-                <button
+                <p className="text-sm text-slate-600">
+                  The short link <span className="font-mono font-medium">/r/{shortCode}</span> is currently paused by its owner.
+                </p>
+                <div className="mt-6 flex items-center gap-3">
+                  <motion.button
+                    type="button"
+                    onClick={onReturnDashboard}
+                    {...buttonMotion}
+                    className="h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Return to LinqTrack
+                  </motion.button>
+                  <motion.a
+                    href={redirectData.originalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    {...subtleButtonMotion}
+                    className="h-10 inline-flex items-center gap-1.5 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    View Destination
+                  </motion.a>
+                </div>
+              </motion.div>
+            )}
+
+            {status === 'offline' && (
+              <motion.div
+                key="offline"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
+              >
+                <div className="flex items-center gap-2.5 text-amber-700 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
+                    <WifiOff className="w-4 h-4 text-amber-700" />
+                  </div>
+                  <h1 className="text-lg font-semibold text-slate-900">You are offline</h1>
+                </div>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Unable to resolve <span className="font-mono font-medium">/r/{shortCode}</span> without an internet connection. Open your cached workspace or retry once reconnected.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <motion.button
+                    type="button"
+                    onClick={() => setRetryTick((n) => n + 1)}
+                    {...buttonMotion}
+                    className="h-10 inline-flex items-center gap-1.5 px-5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Retry
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    onClick={onReturnDashboard}
+                    {...subtleButtonMotion}
+                    className="h-10 px-4 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Open Cached Workspace
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
+
+            {(status === 'not_found' || status === 'error') && (
+              <motion.div
+                key="error"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={PANEL_SPRING}
+              >
+                <div className="flex items-center gap-2.5 text-slate-700 mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                    <SearchX className="w-4 h-4 text-slate-700" />
+                  </div>
+                  <h1 className="text-lg font-semibold text-slate-900">
+                    {status === 'error' ? 'Redirect Error' : 'Short Link Not Found'}
+                  </h1>
+                </div>
+                <p className="text-sm text-slate-600">
+                  {errorMsg || `No destination record exists for /r/${shortCode}.`}
+                </p>
+                <motion.button
                   type="button"
                   onClick={onReturnDashboard}
-                  className="h-10 px-4 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                  {...buttonMotion}
+                  className="mt-6 h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
-                  Open Cached Workspace
-                </button>
-              </div>
-            </div>
-          )}
-
-          {(status === 'not_found' || status === 'error') && (
-            <div>
-              <div className="flex items-center gap-2.5 text-slate-700 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                  <SearchX className="w-4 h-4 text-slate-700" />
-                </div>
-                <h1 className="text-lg font-semibold text-slate-900">
-                  {status === 'error' ? 'Redirect Error' : 'Short Link Not Found'}
-                </h1>
-              </div>
-              <p className="text-sm text-slate-600">
-                {errorMsg || `No destination record exists for /r/${shortCode}.`}
-              </p>
-              <button
-                type="button"
-                onClick={onReturnDashboard}
-                className="mt-6 h-10 px-5 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
-              >
-                Go to LinqTrack
-              </button>
-            </div>
-          )}
+                  Go to LinqTrack
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

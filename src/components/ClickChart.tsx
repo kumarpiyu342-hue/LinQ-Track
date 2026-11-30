@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BUTTON_SPRING, TAB_SPRING } from '../motion/presets';
 import { ClickEventRecord } from '../types/link';
 
 interface ClickChartProps {
@@ -143,20 +145,28 @@ export const ClickChart: React.FC<ClickChartProps> = ({
           </div>
 
           <div className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/60 rounded-xl">
-            {([7, 14, 30] as const).map((days) => (
-              <button
-                key={days}
-                type="button"
-                onClick={() => onRangeChange(days)}
-                className={`px-3 py-1 text-xs font-medium rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 ${
-                  rangeDays === days
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {days}D
-              </button>
-            ))}
+            {([7, 14, 30] as const).map((days) => {
+              const active = rangeDays === days;
+              return (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => onRangeChange(days)}
+                  className={`relative px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="chart-range-tab"
+                      transition={TAB_SPRING}
+                      className="absolute inset-0 bg-white rounded-lg shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{days}D</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -269,14 +279,23 @@ export const ClickChart: React.FC<ClickChartProps> = ({
             })}
           </svg>
 
-          {hoveredPoint && (
-            <div className="pointer-events-none absolute top-1 right-2 bg-slate-950 text-white px-3 py-1.5 rounded-xl text-xs flex items-center gap-3 shadow-lg">
-              <span className="text-slate-300">{hoveredPoint.fullDate}</span>
-              <span className="font-mono font-semibold tabular-nums">
-                {hoveredPoint.count} {hoveredPoint.count === 1 ? 'click' : 'clicks'}
-              </span>
-            </div>
-          )}
+          <AnimatePresence>
+            {hoveredPoint && (
+              <motion.div
+                key={hoveredPoint.key}
+                initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 2, scale: 0.97 }}
+                transition={BUTTON_SPRING}
+                className="pointer-events-none absolute top-1 right-2 bg-slate-950 text-white px-3 py-1.5 rounded-xl text-xs flex items-center gap-3 shadow-lg"
+              >
+                <span className="text-slate-300">{hoveredPoint.fullDate}</span>
+                <span className="font-mono font-semibold tabular-nums">
+                  {hoveredPoint.count} {hoveredPoint.count === 1 ? 'click' : 'clicks'}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 

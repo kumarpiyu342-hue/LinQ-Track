@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   CheckCircle2,
@@ -15,6 +16,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatShortUrl, TrackedLink } from '../types/link';
+import {
+  BUTTON_SPRING,
+  buttonMotion,
+  iconButtonMotion,
+  ROW_SPRING,
+  subtleButtonMotion,
+  TAB_SPRING,
+} from '../motion/presets';
 import { QRCodeModal } from './QRCodeModal';
 
 interface LinksTableProps {
@@ -130,20 +139,28 @@ export const LinksTable: React.FC<LinksTableProps> = ({
           </div>
 
           <div className="flex items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/60 rounded-xl">
-            {(['all', 'active', 'paused'] as const).map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1 text-xs font-medium rounded-lg capitalize transition-all duration-150 whitespace-nowrap shrink-0 ${
-                  statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {status}
-              </button>
-            ))}
+            {(['all', 'active', 'paused'] as const).map((status) => {
+              const active = statusFilter === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`relative px-3 py-1 text-xs font-medium rounded-lg capitalize transition-colors whitespace-nowrap shrink-0 ${
+                    active ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="links-status-tab"
+                      transition={TAB_SPRING}
+                      className="absolute inset-0 bg-white rounded-lg shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{status}</span>
+                </button>
+              );
+            })}
           </div>
 
           <select
@@ -179,13 +196,14 @@ export const LinksTable: React.FC<LinksTableProps> = ({
             Create your first short link above to generate a custom redirect URL and start recording click telemetry.
           </p>
           {onFocusCreate && (
-            <button
+            <motion.button
               type="button"
               onClick={onFocusCreate}
+              {...buttonMotion}
               className="mt-5 h-9 px-4 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0"
             >
               Create First Link
-            </button>
+            </motion.button>
           )}
         </div>
       ) : filteredLinks.length === 0 ? (
@@ -208,241 +226,280 @@ export const LinksTable: React.FC<LinksTableProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredLinks.map((link) => {
-                const localShortUrl = `${window.location.origin}/r/${link.shortCode}`;
-                const isCopied = copiedId === link.shortCode;
-                const isConfirmingDelete = confirmDeleteId === link.id;
-                const isBusy = busyId === link.id;
-                const isExpired = link.expiresAtMs > 0 && nowMs > link.expiresAtMs;
-                const utmSummary = [link.utmSource, link.utmMedium, link.utmCampaign]
-                  .filter(Boolean)
-                  .join(' / ');
+              <AnimatePresence initial={false}>
+                {filteredLinks.map((link, idx) => {
+                  const localShortUrl = `${window.location.origin}/r/${link.shortCode}`;
+                  const isCopied = copiedId === link.shortCode;
+                  const isConfirmingDelete = confirmDeleteId === link.id;
+                  const isBusy = busyId === link.id;
+                  const isExpired = link.expiresAtMs > 0 && nowMs > link.expiresAtMs;
+                  const utmSummary = [link.utmSource, link.utmMedium, link.utmCampaign]
+                    .filter(Boolean)
+                    .join(' / ');
 
-                return (
-                  <tr
-                    key={link.id}
-                    className="hover:bg-slate-50/80 transition-colors duration-150 group"
-                  >
-                    <td className="py-4 px-6 max-w-md">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => onSelectLink(link)}
-                          className="font-mono text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline truncate"
-                        >
-                          {link.customDomain
-                            ? `${link.customDomain}/r/${link.shortCode}`
-                            : `/r/${link.shortCode}`}
-                        </button>
-                        <span className="text-slate-300" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-xs font-semibold text-slate-900 truncate">
-                          {link.title}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 min-w-0">
-                        {link.linkType === 'whatsapp' && (
-                          <>
-                            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium shrink-0">
-                              <MessageCircle className="w-3 h-3" />
-                              WhatsApp
-                            </span>
-                            <span className="text-slate-300" aria-hidden="true">
-                              ·
-                            </span>
-                          </>
-                        )}
-                        <a
-                          href={link.originalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="truncate max-w-[260px] hover:text-slate-800 hover:underline"
-                        >
-                          {link.originalUrl}
-                        </a>
-                        {link.pinHash && (
-                          <>
-                            <span className="text-slate-300 shrink-0" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-slate-600 shrink-0">
-                              <Lock className="w-3 h-3" />
-                              PIN
-                            </span>
-                          </>
-                        )}
-                        {link.expiresAtMs > 0 && (
-                          <>
-                            <span className="text-slate-300 shrink-0" aria-hidden="true">
-                              ·
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-1 shrink-0 ${
-                                isExpired ? 'text-red-600 font-medium' : 'text-slate-500'
-                              }`}
-                            >
-                              <Clock className="w-3 h-3" />
-                              {isExpired
-                                ? 'Expired'
-                                : `Exp ${new Date(link.expiresAtMs).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                  })}`}
-                            </span>
-                          </>
-                        )}
-                        {link.aliases.length > 0 && (
-                          <>
-                            <span className="text-slate-300 shrink-0" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-mono text-[11px] text-slate-400 shrink-0">
-                              +{link.aliases.length}{' '}
-                              {link.aliases.length === 1 ? 'alias' : 'aliases'}
-                            </span>
-                          </>
-                        )}
-                        {utmSummary && (
-                          <>
-                            <span className="text-slate-300 shrink-0" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-mono text-[11px] text-slate-400 shrink-0">
-                              {utmSummary}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      {isExpired ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600">
-                          <Clock className="w-3.5 h-3.5 shrink-0" />
-                          Expired
-                        </span>
-                      ) : link.status === 'active' ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
-                          <PauseCircle className="w-3.5 h-3.5 shrink-0" />
-                          Paused
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-4 px-4 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                      {link.clicks.toLocaleString()}
-                    </td>
-
-                    <td className="py-4 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap hidden md:table-cell">
-                      {link.createdAt
-                        ? link.createdAt.toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })
-                        : 'Just now'}
-                    </td>
-
-                    <td className="py-4 px-6 text-right whitespace-nowrap">
-                      {isConfirmingDelete ? (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDelete(link)}
-                            className="h-8 px-3 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="h-8 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(link)}
-                            title="Copy short URL"
-                            className="h-8 px-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                          >
-                            {isCopied ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                            {isCopied ? 'Copied' : 'Copy'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setQrLink(link)}
-                            title="Generate QR code"
-                            aria-label={`Generate QR code for ${link.shortCode}`}
-                            className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
-                          >
-                            <QrCode className="w-3.5 h-3.5" />
-                          </button>
-
-                          <a
-                            href={localShortUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Test tracked short link"
-                            className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleToggle(link)}
-                            title={link.status === 'active' ? 'Pause link' : 'Resume link'}
-                            className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
-                          >
-                            {link.status === 'active' ? (
-                              <PauseCircle className="w-3.5 h-3.5" />
-                            ) : (
-                              <Play className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-
-                          <button
+                  return (
+                    <motion.tr
+                      key={link.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{
+                        ...ROW_SPRING,
+                        delay: Math.min(idx * 0.018, 0.12),
+                      }}
+                      whileHover={{
+                        backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                      }}
+                      className="transition-colors group"
+                    >
+                      <td className="py-4 px-6 max-w-md">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <motion.button
                             type="button"
                             onClick={() => onSelectLink(link)}
-                            title="Inspect analytics & edit"
-                            className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                            whileHover={{ x: 2 }}
+                            whileTap={{ scale: 0.98 }}
+                            transition={BUTTON_SPRING}
+                            className="font-mono text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline truncate"
                           >
-                            <SlidersHorizontal className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(link.id)}
-                            title="Delete link"
-                            className="h-8 w-8 inline-flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            {link.customDomain
+                              ? `${link.customDomain}/r/${link.shortCode}`
+                              : `/r/${link.shortCode}`}
+                          </motion.button>
+                          <span className="text-slate-300" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="text-xs font-semibold text-slate-900 truncate">
+                            {link.title}
+                          </span>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 min-w-0">
+                          {link.linkType === 'whatsapp' && (
+                            <>
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-medium shrink-0">
+                                <MessageCircle className="w-3 h-3" />
+                                WhatsApp
+                              </span>
+                              <span className="text-slate-300" aria-hidden="true">
+                                ·
+                              </span>
+                            </>
+                          )}
+                          <a
+                            href={link.originalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="truncate max-w-[260px] hover:text-slate-800 hover:underline"
+                          >
+                            {link.originalUrl}
+                          </a>
+                          {link.pinHash && (
+                            <>
+                              <span className="text-slate-300 shrink-0" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-slate-600 shrink-0">
+                                <Lock className="w-3 h-3" />
+                                PIN
+                              </span>
+                            </>
+                          )}
+                          {link.expiresAtMs > 0 && (
+                            <>
+                              <span className="text-slate-300 shrink-0" aria-hidden="true">
+                                ·
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 shrink-0 ${
+                                  isExpired ? 'text-red-600 font-medium' : 'text-slate-500'
+                                }`}
+                              >
+                                <Clock className="w-3 h-3" />
+                                {isExpired
+                                  ? 'Expired'
+                                  : `Exp ${new Date(link.expiresAtMs).toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                    })}`}
+                              </span>
+                            </>
+                          )}
+                          {link.aliases.length > 0 && (
+                            <>
+                              <span className="text-slate-300 shrink-0" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                                +{link.aliases.length}{' '}
+                                {link.aliases.length === 1 ? 'alias' : 'aliases'}
+                              </span>
+                            </>
+                          )}
+                          {utmSummary && (
+                            <>
+                              <span className="text-slate-300 shrink-0" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                                {utmSummary}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        {isExpired ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600">
+                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                            Expired
+                          </span>
+                        ) : link.status === 'active' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                            <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                            Paused
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-4 px-4 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        {link.clicks.toLocaleString()}
+                      </td>
+
+                      <td className="py-4 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap hidden md:table-cell">
+                        {link.createdAt
+                          ? link.createdAt.toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })
+                          : 'Just now'}
+                      </td>
+
+                      <td className="py-4 px-6 text-right whitespace-nowrap">
+                        <AnimatePresence mode="wait" initial={false}>
+                          {isConfirmingDelete ? (
+                            <motion.div
+                              key="confirm"
+                              initial={{ opacity: 0, scale: 0.96 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.96 }}
+                              transition={BUTTON_SPRING}
+                              className="inline-flex items-center gap-2"
+                            >
+                              <motion.button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDelete(link)}
+                                {...subtleButtonMotion}
+                                className="h-8 px-3 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                              >
+                                Confirm
+                              </motion.button>
+                              <motion.button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setConfirmDeleteId(null)}
+                                {...subtleButtonMotion}
+                                className="h-8 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                              >
+                                Cancel
+                              </motion.button>
+                            </motion.div>
+                          ) : (
+                            <motion.div
+                              key="actions"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.12 }}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <motion.button
+                                type="button"
+                                onClick={() => handleCopy(link)}
+                                title="Copy short URL"
+                                {...subtleButtonMotion}
+                                className="h-8 px-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                              >
+                                {isCopied ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                {isCopied ? 'Copied' : 'Copy'}
+                              </motion.button>
+
+                              <motion.button
+                                type="button"
+                                onClick={() => setQrLink(link)}
+                                title="Generate QR code"
+                                aria-label={`Generate QR code for ${link.shortCode}`}
+                                {...iconButtonMotion}
+                                className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                              </motion.button>
+
+                              <motion.a
+                                href={localShortUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Test tracked short link"
+                                {...iconButtonMotion}
+                                className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </motion.a>
+
+                              <motion.button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleToggle(link)}
+                                title={link.status === 'active' ? 'Pause link' : 'Resume link'}
+                                {...iconButtonMotion}
+                                className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                              >
+                                {link.status === 'active' ? (
+                                  <PauseCircle className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5" />
+                                )}
+                              </motion.button>
+
+                              <motion.button
+                                type="button"
+                                onClick={() => onSelectLink(link)}
+                                title="Inspect analytics & edit"
+                                {...iconButtonMotion}
+                                className="h-8 w-8 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
+                              >
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                              </motion.button>
+
+                              <motion.button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(link.id)}
+                                title="Delete link"
+                                {...iconButtonMotion}
+                                className="h-8 w-8 inline-flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </motion.button>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </td>
+                    </motion.tr>
+                  );
+                })}
+              </AnimatePresence>
             </tbody>
           </table>
         </div>
